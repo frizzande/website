@@ -1,5 +1,6 @@
 {{- $email := .Site.Params.contact.email | default "ciao@frizzande.io" -}}
 {{- $endpoint := .Site.Params.contact.endpoint -}}
+{{- $turnstile := .Site.Params.contact.turnstileSiteKey -}}
 
 <section class="contact mt-12 p-6 bg-gray-50 dark:bg-slate-800 max-w-xl mx-auto rounded-lg">
 
@@ -8,8 +9,10 @@
   {{- if $endpoint }}
   <form id="contact-form" action="{{ $endpoint }}" method="POST" class="space-y-4">
 
-    <!-- spam trap -->
-    <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden">
+    <!-- spam trap: off-screen rather than display:none, which some bots skip -->
+    <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden">
+      <label>leave this empty <input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></label>
+    </div>
 
     <!-- Name -->
     <label class="block">
@@ -38,6 +41,11 @@
       mailing list invitation
     </label>
 
+    {{- with $turnstile }}
+    <!-- Cloudflare Turnstile: adds cf-turnstile-response to the form; the coffee app verifies it -->
+    <div class="cf-turnstile" data-sitekey="{{ . }}" data-action="contact" data-theme="auto"></div>
+    {{- end }}
+
     <!-- Submit button -->
     <button type="submit"
       class="mt-2 px-4 py-2 bg-white dark:bg-slate-50 dark:text-slate-800 border border-gray-800 dark:border-slate-600 rounded hover:bg-gray-100 focus:outline-none focus:ring-1 focus:ring-purple-400 disabled:opacity-50 disabled:cursor-not-allowed">
@@ -48,6 +56,9 @@
 
   </form>
 
+  {{- if $turnstile }}
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  {{- end }}
   <script>
     (function () {
       var form = document.getElementById('contact-form');
@@ -74,6 +85,8 @@
           status.innerHTML = 'something broke. email me directly at <a class="underline" href="mailto:{{ $email }}">{{ $email }}</a>';
         }).finally(function () {
           button.disabled = false;
+          // a Turnstile token works once; reset() throws if the widget has gone
+          try { if (window.turnstile) window.turnstile.reset(); } catch (e) {}
         });
       });
     })();
